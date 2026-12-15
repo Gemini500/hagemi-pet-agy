@@ -65,10 +65,10 @@ function assertCleanAudio(samples, label) {
 test('settings: animalese defaults are present and frozen', () => {
   assert.deepEqual(DEFAULTS.animalese, {
     enabled: true,
-    preset: 'hagemi',
-    volume: 55,
-    speed: 100,
-    pitch: 100,
+    preset: 'peppy',
+    volume: 75,
+    speed: 60,
+    pitch: 95,
   });
   assert.equal(Object.isFrozen(DEFAULTS.animalese), true);
   assert.deepEqual(sanitize({}).animalese, DEFAULTS.animalese);
@@ -86,7 +86,7 @@ test('settings: sanitize clamps animalese bounds and validates preset', () => {
   });
   assert.deepEqual(clamped.animalese, {
     enabled: false,
-    preset: 'hagemi',
+    preset: 'peppy',
     volume: 100,
     speed: 60,
     pitch: 140,
@@ -124,8 +124,8 @@ test('settings: SettingsStore.patch merges partial animalese updates while prese
       enabled: true,
       preset: 'peppy',
       volume: 80,
-      speed: 100,
-      pitch: 100,
+      speed: 60,
+      pitch: 95,
     });
 
     store.patch({ animalese: { speed: 125 } });
@@ -134,7 +134,7 @@ test('settings: SettingsStore.patch merges partial animalese updates while prese
       preset: 'peppy',
       volume: 80,
       speed: 125,
-      pitch: 100,
+      pitch: 95,
     });
 
     const reloaded = new SettingsStore(file);

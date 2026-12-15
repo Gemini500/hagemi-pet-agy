@@ -51,10 +51,10 @@ export const DEFAULTS = Object.freeze({
   }),
   animalese: Object.freeze({
     enabled: true,
-    preset: 'hagemi',
-    volume: 55,
-    speed: 100,
-    pitch: 100,
+    preset: 'peppy',
+    volume: 75,
+    speed: 60,
+    pitch: 95,
   }),
 });
 

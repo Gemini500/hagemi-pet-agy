@@ -12,10 +12,10 @@
 
   const DEFAULT_SETTINGS = Object.freeze({
     enabled: true,
-    preset: 'hagemi',
-    volume: 55,
-    speed: 100,
-    pitch: 100,
+    preset: 'peppy',
+    volume: 75,
+    speed: 60,
+    pitch: 95,
   });
 
   const DEFAULT_MAX_SYLLABLES = 28;
@@ -547,7 +547,7 @@
 
     let endGlideSt = 0;
     let punctGain = 1.0;
-    let attackMs = isFirst ? 6 : 9;
+    let attackMs = isFirst ? 9 : 11;
     let releaseMs = isLast ? 28 : Math.min(20, durMs * 0.32);
 
     if (end === '?') {
@@ -559,7 +559,7 @@
     } else if (end === '!') {
       baseSt += 1.2;
       punctGain = 1.20;
-      attackMs = 4;
+      attackMs = 7;
     } else if (end === '…') {
       if (isLast) {
         baseSt -= 1.0;
@@ -611,8 +611,8 @@
     let ny1 = 0, ny2 = 0;
     let cy1 = 0, cy2 = 0;
 
-    rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5;
-    let phase = (rs >>> 0) * 2.3283064365386963e-10;
+    // Start at glottal zero-crossing (phase = 0) so sample 0 never injects a click impulse
+    let phase = 0;
     let phaseInc = baseHz / sr;
     let prevG = 0;
     const breathAmt = preset.breath;
@@ -629,8 +629,8 @@
       const vIdx = i - consSamples;
       const vt = inCons ? 0 : (vIdx * invVowel);
 
-      // Control-rate update every 32 samples (~1.33 ms at 24 kHz)
-      if ((i & 31) === 0) {
+      // Fine control-rate update every 8 samples (~0.33 ms at 24 kHz) to avoid filter-step clicks
+      if ((i & 7) === 0) {
         interpFormants(fin.v, vt, fScale, _curF, _curBw);
 
         if (locusF) {
@@ -689,38 +689,40 @@
         const ct = i * invCons;
         if (consKind === 'plosive') {
           if (i < closureSamples) {
-            voiceEnv = consVoiced ? 0.16 : 0.0;
+            voiceEnv = consVoiced ? 0.14 : 0.0;
           } else {
             const bt = (i - closureSamples) * invPostClosure;
-            const burstEnv = (1 - bt) * (1 - bt);
+            // Smooth raised-sine onset avoids 1-sample step click / keyboard-pop transient
+            const burstEnv = Math.sin(Math.PI * bt) * (1 - 0.45 * bt);
             consNoise = white * consNg * burstEnv;
-            breathBoost = consAsp * (1 - bt) * 0.35;
-            voiceEnv = consVoiced ? (0.35 + 0.65 * bt) : (bt > 0.65 ? (bt - 0.65) * 2.857142857 : 0.0);
+            breathBoost = consAsp * burstEnv * 0.09;
+            voiceEnv = consVoiced ? (0.30 + 0.70 * bt) : (bt > 0.55 ? (bt - 0.55) * 2.222222222 : 0.0);
           }
         } else if (consKind === 'fricative') {
-          const fEnv = 4 * ct * (1 - ct);
-          consNoise = white * consNg * (0.45 + 0.55 * fEnv);
-          voiceEnv = consVoiced ? 0.42 : (ct > 0.78 ? (ct - 0.78) * 4.545454545 : 0.0);
+          const fEnv = Math.sin(Math.PI * ct);
+          consNoise = white * consNg * fEnv;
+          voiceEnv = consVoiced ? 0.42 : (ct > 0.72 ? (ct - 0.72) * 3.571428571 : 0.0);
         } else if (consKind === 'affricate') {
           if (i < closureSamples) {
-            voiceEnv = consVoiced ? 0.15 : 0.0;
+            voiceEnv = consVoiced ? 0.14 : 0.0;
           } else {
             const bt = (i - closureSamples) * invPostClosure;
-            const fEnv = 4 * bt * (1 - bt);
-            consNoise = white * consNg * (0.5 + 0.5 * fEnv);
-            voiceEnv = consVoiced ? 0.35 : (bt > 0.80 ? (bt - 0.80) * 5.0 : 0.0);
+            const fEnv = Math.sin(Math.PI * bt);
+            consNoise = white * consNg * fEnv;
+            voiceEnv = consVoiced ? 0.35 : (bt > 0.72 ? (bt - 0.72) * 3.571428571 : 0.0);
           }
         } else if (consKind === 'breath') {
-          breathBoost = 0.55 * (4 * ct * (1 - ct));
+          breathBoost = 0.14 * Math.sin(Math.PI * ct);
           voiceEnv = ct * ct;
         } else if (consKind === 'nasal') {
-          consNasal = 0.75 * (1 - ct * 0.4);
+          consNasal = 0.72 * (1 - ct * 0.4);
           voiceEnv = 0.35 + 0.65 * ct;
         } else {
           voiceEnv = 0.72 + 0.28 * ct;
         }
       } else if (consAsp > 0 && vIdx < halfGlide) {
-        breathBoost = consAsp * 0.22 * (1 - vIdx * invHalfGlide);
+        const at = vIdx * invHalfGlide;
+        breathBoost = consAsp * 0.06 * (1 - at) * (1 - at);
       }
 
       const tractIn = glottalDeriv * voiceEnv + white * (breathAmt * (0.55 + 0.45 * g) + breathBoost);
@@ -747,7 +749,7 @@
       if (consNoise !== 0) {
         const yc = ca * consNoise + cb * cy1 + cc * cy2;
         cy2 = cy1; cy1 = yc;
-        sample += yc * 0.85;
+        sample += Math.tanh(yc * 1.4) * 0.18;
       }
 
       // Smoothstep attack & release envelope
@@ -762,7 +764,8 @@
         env *= u * u * (3 - 2 * u);
       }
 
-      out[i] = sample * env * sylGain;
+      // Gentle per-syllable transient tame prevents any single spike from standing out
+      out[i] = Math.tanh(sample * 2.2) * 0.48 * env * sylGain;
     }
 
     return out;
@@ -1087,7 +1090,7 @@
 
     const commit = (delta) => {
       syncLocal(delta);
-      if (typeof patch === 'function') patch({ animalese: delta });
+      if (typeof patch === 'function') patch(delta);
     };
 
     section(ui.animalese_section || 'Animalese (ACNH)');

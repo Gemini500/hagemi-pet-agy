@@ -141,7 +141,7 @@ HAGEMI.boot = async function boot(send, options = {}) {
   function canSpeakAnimalese() {
     const cfg = settings.animalese || HAGEMI.animalese?.DEFAULT_SETTINGS;
     if (!animalesePlayer || cfg?.enabled === false) return false;
-    if (!(Number(cfg?.volume ?? 55) > 0)) return false;
+    if (!(Number(cfg?.volume ?? 75) > 0)) return false;
     if (document.hidden || stage.style.display === 'none') return false;
     if (home === 'pane' && window.__hagemiPaneVisible === false) return false;
     return true;
