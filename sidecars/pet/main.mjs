@@ -669,6 +669,9 @@ function changeSettings(change) {
   if (langChanged) refreshPanes();
   if (balanceChanged) { thirdPartyBalance = null; pollBalance(); }
   if (modelsChanged) pets.broadcast({ t: 'chat', chat: chat.state() });
+  if (JSON.stringify(before.animalese) !== JSON.stringify(after.animalese)) {
+    pets.broadcast({ t: 'settings', settings: publicSettings(after), ui: ui() });
+  }
   publishFacts();
 }
 
