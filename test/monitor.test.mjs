@@ -325,13 +325,13 @@ test('the status panel follows the chat you last opened or typed in, not an agen
       recent: summary('RUNNING', { stepCount: 15, lastModifiedTime: at('59'), lastUserInputTime: at('56'), lastUserInputStepIndex: 9 }),
     } },
   ];
-  const monitor = new Monitor({ ls: { call: async () => responses.shift() }, onEvent() {}, tailFactory: () => ({ read: async () => [] }) });
+  const monitor = new Monitor({ ls: { call: async () => responses.shift() }, onEvent() {}, now: () => 1_000_000, tailFactory: () => ({ read: async () => [] }) });
   await monitor.poll();
-  assert.deepEqual(monitor.facts().focus, { id: 'old', steps: 40, turnSteps: 9, running: false, compaction: null }, 'viewed after the other one changed, subagents never count');
+  assert.deepEqual(monitor.facts().focus, { id: 'old', steps: 40, turnSteps: 9, running: false, workspace: '', createdAt: 0, runTimeMs: 0, compaction: null }, 'viewed after the other one changed, subagents never count');
   await monitor.poll();
   assert.equal(monitor.facts().focus.id, 'old', 'an agent working in another tab does not take the panel');
   await monitor.poll();
-  assert.deepEqual(monitor.facts().focus, { id: 'recent', steps: 14, turnSteps: 4, running: true, compaction: null }, 'typing in a tab means you are looking at it');
+  assert.deepEqual(monitor.facts().focus, { id: 'recent', steps: 14, turnSteps: 4, running: true, workspace: '', createdAt: 0, runTimeMs: 0, compaction: null }, 'typing in a tab means you are looking at it');
   await monitor.poll();
   assert.equal(monitor.facts().focus.id, 'old', 'switching back to a tab moves the panel with you');
 });
@@ -637,4 +637,43 @@ test('idle focused conversations are primed for recent turns and turn_end includ
     { role: 'user', text: 'please patch it and run tests' },
     { role: 'agent', text: 'Patched cookie TTL and tests pass.' },
   ]);
+});
+
+test('focus exposes workspace, createdAt, and cumulative agent runTimeMs without counting idle gaps', async () => {
+  let now = Date.parse('2026-11-03T08:00:00Z');
+  const meta = {
+    createdTime: '2026-11-01T00:00:00Z',
+    workspaces: [{ workspaceFolderAbsoluteUri: 'file:///d:/projects/demo-repo' }],
+  };
+  const responses = [
+    { trajectorySummaries: { a: summary('IDLE', meta) } },
+    { trajectorySummaries: { a: summary('RUNNING', meta) } },
+    { trajectorySummaries: { a: summary('IDLE', meta) } },
+    { trajectorySummaries: { a: summary('RUNNING', meta) } },
+    { trajectorySummaries: { a: summary('IDLE', meta) } },
+  ];
+  const monitor = new Monitor({ ls: { call: async () => responses.shift() }, onEvent() {}, now: () => now, tailFactory: () => ({ read: async () => [] }) });
+  await monitor.poll();
+  assert.equal(monitor.facts().focus.workspace, 'demo-repo');
+  assert.equal(monitor.facts().focus.createdAt, Date.parse('2026-11-01T00:00:00Z'));
+  assert.equal(monitor.facts().focus.runTimeMs, 0);
+
+  // First turn runs for 25s.
+  now += 5000;
+  await monitor.poll();
+  now += 10000;
+  assert.equal(monitor.facts().focus.runTimeMs, 10000, 'ticks live while a turn is running');
+  now += 15000;
+  await monitor.poll();
+  assert.equal(monitor.facts().focus.runTimeMs, 25000, 'banks completed turn duration');
+
+  // Conversation sits idle for 2 days: runTimeMs does not grow.
+  now += 2 * 86400 * 1000;
+  assert.equal(monitor.facts().focus.runTimeMs, 25000, 'idle time is never counted');
+
+  // Second turn runs for 40s.
+  await monitor.poll();
+  now += 40000;
+  await monitor.poll();
+  assert.equal(monitor.facts().focus.runTimeMs, 65000, 'accumulates across turns');
 });

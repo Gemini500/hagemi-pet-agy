@@ -888,6 +888,14 @@ HAGEMI.boot = async function boot(send, options = {}) {
     field(ui.quotaHoverDelayMs || 'Quota hover delay (ms, 0 = instant)', number(s.quotaHoverDelayMs, 0, 10000, value => patch({ quotaHoverDelayMs: value })));
     field(ui.eyeCareMin || 'Eye-care reminder', select(String(s.eyeCareMin ?? 0), [['0', ui.eyeCare_0 || 'Off'], ['15', ui.eyeCare_15 || 'Every 15 min'], ['30', ui.eyeCare_30 || 'Every 30 min']], value => patch({ eyeCareMin: Number(value) })));
     field(ui.mute || 'Mute comments', check(s.muted, value => patch({ muted: value })));
+    const hudCfg = s.hud || {};
+    section(ui.hud_section || 'Show in status card');
+    field(ui.hud_workspace || 'Workspace', check(hudCfg.workspace ?? true, value => patch({ hud: { workspace: value } })));
+    field(ui.hud_toggle_context || 'Context usage', check(hudCfg.context ?? true, value => patch({ hud: { context: value } })));
+    field(ui.hud_cache_hit || 'Cache hit rate', check(hudCfg.cacheHit ?? true, value => patch({ hud: { cacheHit: value } })));
+    field(ui.hud_prompt_cache || 'Prompt cache', check(hudCfg.promptCache ?? true, value => patch({ hud: { promptCache: value } })));
+    field(ui.hud_toggle_speed || 'Tokens per second', check(hudCfg.speed ?? true, value => patch({ hud: { speed: value } })));
+    field(ui.hud_timer || 'Chat timer', check(hudCfg.timer ?? false, value => patch({ hud: { timer: value } })));
 
     // AI
     into = tabButtons.ai.pane;

@@ -28,6 +28,14 @@ export const DEFAULTS = Object.freeze({
   desktopPosition: null,
   desktopDisplay: null,
   quota: Object.freeze({ lowAt: 0.25, criticalAt: 0.1, resetSoonMin: 20 }),
+  hud: Object.freeze({
+    workspace: true,
+    context: true,
+    cacheHit: true,
+    promptCache: true,
+    speed: true,
+    timer: false,
+  }),
   balance: Object.freeze({
     enabled: false,
     provider: 'auto',
@@ -142,7 +150,7 @@ function changedFrom(defaults, value) {
 }
 
 export function sanitize(input = {}, base = DEFAULTS) {
-  const quota = input.quota || {}, balance = input.balance || {}, ai = input.ai || {};
+  const quota = input.quota || {}, hud = input.hud || {}, balance = input.balance || {}, ai = input.ai || {};
   const customInput = ai.custom && typeof ai.custom === 'object' ? ai.custom : {};
   const custom = {};
   for (const name of CUSTOM_PROVIDERS) {
@@ -180,6 +188,14 @@ export function sanitize(input = {}, base = DEFAULTS) {
       lowAt: number(quota.lowAt, 0.01, 0.9, base.quota.lowAt),
       criticalAt: number(quota.criticalAt, 0.005, 0.5, base.quota.criticalAt),
       resetSoonMin: number(quota.resetSoonMin, 1, 180, base.quota.resetSoonMin),
+    },
+    hud: {
+      workspace: bool(hud.workspace, base.hud.workspace),
+      context: bool(hud.context, base.hud.context),
+      cacheHit: bool(hud.cacheHit, base.hud.cacheHit),
+      promptCache: bool(hud.promptCache, base.hud.promptCache),
+      speed: bool(hud.speed, base.hud.speed),
+      timer: bool(hud.timer, base.hud.timer),
     },
     balance: {
       enabled: bool(balance.enabled, base.balance.enabled),
@@ -226,6 +242,7 @@ export class SettingsStore {
       ...this.value,
       ...change,
       quota: { ...this.value.quota, ...change.quota },
+      hud: { ...this.value.hud, ...change.hud },
       balance: { ...this.value.balance, ...change.balance },
       ai: { ...this.value.ai, ...change.ai, custom },
     };

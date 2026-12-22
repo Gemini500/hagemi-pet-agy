@@ -33,6 +33,14 @@ const millis = value => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+const workspaceName = workspaces => {
+  const uri = Array.isArray(workspaces) ? workspaces[0]?.workspaceFolderAbsoluteUri : '';
+  if (typeof uri !== 'string' || !uri) return '';
+  const clean = uri.replace(/\/+$/, '');
+  const last = clean.split(/[/\\]/).pop() || '';
+  try { return decodeURIComponent(last); } catch { return last; }
+};
+
 export function parseConversations(response) {
   const conversations = new Map();
   for (const [id, value] of Object.entries(response?.trajectorySummaries || {})) {
@@ -40,8 +48,10 @@ export function parseConversations(response) {
     conversations.set(id, {
       id,
       title: value.annotations?.title || value.summary || '',
+      workspace: workspaceName(value.workspaces),
       status: statusOf(value.status),
       steps: Number(value.stepCount) || 0,
+      createdAt: millis(value.createdTime),
       modifiedAt: millis(value.lastModifiedTime),
       userInputAt: millis(value.lastUserInputTime),
       userInputStep: Number(value.lastUserInputStepIndex) || 0,
@@ -360,6 +370,7 @@ export class Monitor {
     this.conversations = null;
     this.tails = new Map();
     this.starts = new Map();
+    this.runTimeMs = new Map();
     this.category = null;
     this.categoryAt = 0;
     this.lastActivityAt = now();
@@ -442,7 +453,8 @@ export class Monitor {
       if (event.type === 'turn_start') this.starts.set(event.id, now);
       if (event.type === 'turn_end') {
         const started = this.starts.get(event.id);
-        event.durationMs = started ? now - started : 0;
+        event.durationMs = started ? Math.max(0, now - started) : 0;
+        if (event.durationMs > 0) this.runTimeMs.set(event.id, (this.runTimeMs.get(event.id) || 0) + event.durationMs);
         const tail = this.tails.get(event.id);
         if (tail) {
           // Catch the last steps before reporting on the turn.
@@ -535,6 +547,8 @@ export class Monitor {
     const contextChat = primary || shown;
     const contextTail = tail || shownTail;
     const longestRun = roots.reduce((longest, c) => Math.max(longest, now - (this.starts.get(c.id) || now)), 0);
+    const activeStart = shown && shown.status === 'running' ? this.starts.get(shown.id) : null;
+    const shownRunTimeMs = shown ? (this.runTimeMs.get(shown.id) || 0) + (activeStart ? Math.max(0, now - activeStart) : 0) : 0;
     // Quiet tail while a turn is live: the model is thinking rather than using a tool.
     const stale = now - this.categoryAt > 12000;
     return {
@@ -549,6 +563,7 @@ export class Monitor {
       contextTokens: tail?.contextTokens || 0,
       focus: shown ? {
         id: shown.id, steps: shown.steps, turnSteps: Math.max(0, shown.steps - shown.userInputStep - 1), running: shown.status === 'running',
+        workspace: shown.workspace || '', createdAt: shown.createdAt || 0, runTimeMs: shownRunTimeMs,
         // With a tail, null says it saw no pending compaction, so the stats need not look again.
         ...(shownTail ? { compaction: shownTail.compaction ? { ...shownTail.compaction } : null } : {}),
       } : null,
