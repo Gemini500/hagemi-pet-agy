@@ -166,7 +166,7 @@ const brain = new Brain({
 // Her status panel: quota, then the chat in view, then the agents and her own AI tally.
 function hudRows() {
   const strings = ui(), lang = language();
-  const rows = [...quotaRows(quota.buckets, strings, lang), ...sessionRows(chatStats, facts.focus, strings, lang)];
+  const rows = [...quotaRows(quota.buckets, strings, lang), ...sessionRows(chatStats, facts.focus, strings, lang, settings.value.hud)];
   if (settings.value.balance.enabled) rows.push({ kind: 'head', label: strings.hud_balance }, balanceRow());
   if (rows.length) rows.push({ kind: 'rule' });
   rows.push({ label: strings.hud_agents, value: agentsValue(facts, strings, lang) });
@@ -690,7 +690,8 @@ function changeSettings(change) {
   const chatModelChanged = modelsChanged || customChanged;
   const balanceChanged = JSON.stringify(before.balance) !== JSON.stringify(after.balance);
   if (after.eyeCareMin !== before.eyeCareMin) lastEyeCareAt = Date.now();
-  if (after.language !== before.language || modelsChanged || after.size !== before.size || after.customSizePx !== before.customSizePx || after.bubbleScale !== before.bubbleScale || after.outfit !== before.outfit || after.theme !== before.theme || after.eyeCareMin !== before.eyeCareMin || balanceChanged) {
+  const hudChanged = JSON.stringify(before.hud) !== JSON.stringify(after.hud);
+  if (after.language !== before.language || modelsChanged || after.size !== before.size || after.customSizePx !== before.customSizePx || after.bubbleScale !== before.bubbleScale || after.outfit !== before.outfit || after.theme !== before.theme || after.eyeCareMin !== before.eyeCareMin || hudChanged || balanceChanged) {
     pets.broadcast({ t: 'settings', settings: publicSettings(after), ui: ui() });
   }
   if (langChanged) refreshPanes();

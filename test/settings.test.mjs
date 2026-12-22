@@ -263,3 +263,14 @@ test('eye-care reminder defaults to off and only accepts 0, 15, or 30 minutes', 
   new SettingsStore(file).patch({ eyeCareMin: 15 });
   assert.equal(new SettingsStore(file).value.eyeCareMin, 15);
 });
+
+test('hud display toggles sanitize, merge partially, and persist across restarts', () => {
+  assert.deepEqual(DEFAULTS.hud, { workspace: true, context: true, cacheHit: true, promptCache: true, speed: true, timer: false });
+  const file = join(mkdtempSync(join(tmpdir(), 'hagemi-')), 'settings.json');
+  const store = new SettingsStore(file);
+  store.patch({ hud: { timer: true, workspace: false } });
+  const reloaded = new SettingsStore(file);
+  assert.deepEqual(reloaded.value.hud, { workspace: false, context: true, cacheHit: true, promptCache: true, speed: true, timer: true });
+  assert.equal(sanitize({ hud: { timer: 'yes', cacheHit: 123 } }).hud.timer, false);
+  assert.equal(sanitize({ hud: { timer: 'yes', cacheHit: 123 } }).hud.cacheHit, true);
+});
