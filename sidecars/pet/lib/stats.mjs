@@ -198,8 +198,8 @@ export function compactTokens(value) {
 // Context filling up is the worry, so its meter warms as it fills rather than as it empties.
 export const contextTone = used => (used >= 0.9 ? 'bad' : used >= 0.75 ? 'warn' : 'info');
 
-// Status rows for the conversation in view: a heading naming the model, how full its context is,
-// and three small figures side by side so the panel grows by two lines, not five.
+// Status rows for the conversation in view: a heading naming the model, its workspace, how full its
+// context is, and every figure as a small tile, so six of them take two lines rather than six.
 export function sessionRows(summary, focus, strings, language = 'en', hud = null) {
   if (!summary) return [];
   const show = hud || { workspace: false, context: true, cacheHit: false, promptCache: false, speed: true, timer: false };
@@ -212,23 +212,19 @@ export function sessionRows(summary, focus, strings, language = 'en', hud = null
     const prefix = summary.contextEstimated ? '~' : '';
     rows.push({ label: strings.hud_context, level: used, tone: contextTone(used), value: `${prefix}${compactTokens(summary.contextUsed)} / ${compactTokens(summary.contextMax)}` });
   }
-  if (show.cacheHit && summary.cacheHitRate != null) {
-    rows.push({ label: strings.hud_cache_hit, value: `${Math.round(summary.cacheHitRate * 100)}%` });
-  }
-  if (show.promptCache && summary.cacheRead != null) {
-    rows.push({ label: strings.hud_prompt_cache, value: compactTokens(summary.cacheRead) });
-  }
-  if (show.timer && focus?.runTimeMs > 0) {
-    const elapsed = focus.runTimeMs;
-    rows.push({ label: strings.hud_timer, value: elapsed < 60000 ? `${Math.max(1, Math.round(elapsed / 1000))}${language === 'zhs' ? ' 秒' : 's'}` : formatDuration(elapsed, language) });
-  }
-  const zh = language === 'zhs';
+  const second = language === 'zhs' ? ' 秒' : 's';
   const tiles = [];
   if (show.speed !== false) tiles.push({ value: summary.speed == null ? '—' : String(Math.round(summary.speed)), label: strings.hud_speed });
   tiles.push(
-    { value: summary.ttft == null ? '—' : `${summary.ttft < 10 ? summary.ttft.toFixed(1) : Math.round(summary.ttft)}${zh ? ' 秒' : 's'}`, label: strings.hud_ttft },
+    { value: summary.ttft == null ? '—' : `${summary.ttft < 10 ? summary.ttft.toFixed(1) : Math.round(summary.ttft)}${second}`, label: strings.hud_ttft },
     { value: focus?.turnSteps == null ? '—' : String(focus.turnSteps), label: strings.hud_steps },
   );
+  if (show.cacheHit && summary.cacheHitRate != null) tiles.push({ value: `${Math.round(summary.cacheHitRate * 100)}%`, label: strings.hud_tile_cache_hit });
+  if (show.promptCache && summary.cacheRead != null) tiles.push({ value: compactTokens(summary.cacheRead), label: strings.hud_tile_cached });
+  if (show.timer && focus?.runTimeMs > 0) {
+    const elapsed = focus.runTimeMs;
+    tiles.push({ value: elapsed < 60000 ? `${Math.max(1, Math.round(elapsed / 1000))}${second}` : formatDuration(elapsed, language), label: strings.hud_tile_timer });
+  }
   rows.push({ kind: 'tiles', tiles });
   return rows;
 }

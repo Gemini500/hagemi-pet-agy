@@ -17,7 +17,7 @@ const VERSION = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.ur
 const NOW = Date.now(), HOUR = 3600000;
 const HUD = Object.fromEntries(Object.entries(UI).map(([lang, strings]) => [lang, [
   ...quotaRows([{ group: 'Gemini models', window: '5h', remaining: 0.82, resetAt: NOW + 3.2 * HOUR }, { group: 'Gemini models', window: 'weekly', remaining: 0.6, resetAt: NOW + 76 * HOUR }], strings, lang, NOW),
-  ...sessionRows({ model: 'Gemini 4 Neon (Medium)', contextUsed: 239050, contextMax: 512000, speed: 253, ttft: 2.9 }, { turnSteps: 12 }, strings, lang),
+  ...sessionRows({ model: 'Gemini 4 Neon (Medium)', contextUsed: 239050, contextMax: 512000, cacheRead: 231000, cacheHitRate: 0.97, speed: 253, ttft: 2.9 }, { turnSteps: 12, workspace: 'hagemi-pet-agy', runTimeMs: 47 * 60000 }, strings, lang, DEFAULTS.hud),
   { kind: 'rule' },
   { label: strings.hud_agents, value: agentsValue({ running: 1, subagents: 0, longestRunMs: 4 * 60000 }, strings, lang) },
   { label: strings.hud_comments, value: `3/${DEFAULTS.ai.maxPerDay} · ~1640` },

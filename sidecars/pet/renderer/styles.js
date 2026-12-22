@@ -56,9 +56,12 @@ HAGEMI.css = `
 }
 .head:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .rule { height: 1px; margin: 2px 0 1px; background: rgba(167, 139, 250, 0.24); }
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+/* Three to a line; any two or four, and the last two of five, share their line evenly instead. */
+.tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.tile { grid-column: span 2; }
+.tile:nth-child(3n+1):nth-last-child(2), .tile:nth-child(3n+2):last-child, .tile:first-child:nth-last-child(4), .tile:first-child:nth-last-child(4) ~ .tile { grid-column: span 3; }
 .tile { display: flex; flex-direction: column; align-items: center; padding: 4px 2px 3px; border-radius: 7px; background: rgba(255, 255, 255, 0.07); min-width: 0; }
-.tile-value { color: #fff; font-size: 13px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.tile-value { color: #fff; font-size: 13px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tile-label { color: #b9adea; font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 .menu {

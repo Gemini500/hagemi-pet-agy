@@ -255,15 +255,15 @@ test('summarizeCalls computes prompt cache metrics and sessionRows respects hud 
     workspace: true, context: true, cacheHit: true, promptCache: true, speed: true, timer: true,
   });
   assert.ok(allOn.some(r => r.label === UI.en.hud_workspace && r.value === 'demo-repo'));
-  assert.ok(allOn.some(r => r.label === UI.en.hud_cache_hit && r.value === '98%'));
-  assert.ok(allOn.some(r => r.label === UI.en.hud_prompt_cache && r.value === '190k'));
-  assert.ok(allOn.some(r => r.label === UI.en.hud_timer && r.value === '2m'));
-  assert.equal(allOn.at(-1).tiles.length, 3);
+  assert.deepEqual(allOn.map(row => row.kind || 'row'), ['head', 'row', 'row', 'tiles'], 'figures are tiles, not lines of their own');
+  assert.deepEqual(allOn.at(-1).tiles.slice(1).map(tile => [tile.label, tile.value]), [
+    [UI.en.hud_ttft, '2.5s'], [UI.en.hud_steps, '4'], [UI.en.hud_tile_cache_hit, '98%'], [UI.en.hud_tile_cached, '190k'], [UI.en.hud_tile_timer, '2m'],
+  ]);
 
   const idleNoRuntime = sessionRows(summary, { ...focus, runTimeMs: 0 }, UI.en, 'en', {
     workspace: true, context: true, cacheHit: true, promptCache: true, speed: true, timer: true,
   });
-  assert.ok(!idleNoRuntime.some(r => r.label === UI.en.hud_timer), 'hides timer row when no agent runtime has been recorded');
+  assert.ok(!idleNoRuntime.at(-1).tiles.some(tile => tile.label === UI.en.hud_tile_timer), 'hides the timer when no agent runtime has been recorded');
 
   const minimal = sessionRows(summary, focus, UI.en, 'en', {
     workspace: false, context: false, cacheHit: false, promptCache: false, speed: false, timer: false,
