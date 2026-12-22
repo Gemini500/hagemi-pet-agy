@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.10
+
+- Fixed: on Windows, floating on the desktop used up more and more memory, and could reach tens of gigabytes after several days.
+- An optional eye-care reminder: every 15 or 30 minutes she asks you to look at something far away. It is off by default; turn it on under **Settings → Pet → Eye-care reminder**. While she floats on the desktop, five minutes away from the computer counts as a break.
+- Her status card also shows the workspace, cache hit rate and cached tokens of the chat you are in, with the figures laid out in a grid. It can show how long the agent has been running too. Choose what appears under **Settings → Pet → Show in status card**.
+- Contributed by lishi-J in [#21](https://github.com/KCFindstr/hagemi-pet-agy/pull/21): the eye-care reminder.
+- Contributed by lishi-J in [#22](https://github.com/KCFindstr/hagemi-pet-agy/pull/22): the new status card figures.
+
 ## 0.2.9
 
 - A dark theme for her speech bubbles, menus, settings and chat, so she is no longer glaring on OLED and HDR screens. Choose **Auto**, **Light** or **Dark** under **Settings → Pet → Theme**. **Auto**, the default, follows Antigravity's theme in the side pane and your system's dark mode on the desktop.
