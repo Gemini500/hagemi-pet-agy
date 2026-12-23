@@ -36,6 +36,10 @@ export function bucketsForModel(buckets, label = '') {
   return specific.length ? specific : buckets;
 }
 
+// The model whose quota she shows: the one the chat in view runs on. The app remembers a single
+// last pick for every chat, so it only speaks for a chat that has no replies yet.
+export const modelInUse = (chat, selected) => chat?.model || selected?.label || '';
+
 // What is left for one model, whichever model the user happens to have selected.
 export function levelForModel(buckets, label) {
   const known = bucketsForModel(buckets, label).filter(b => b.remaining != null);
@@ -63,10 +67,13 @@ export function summarize(buckets, label, options = {}, now = Date.now()) {
   };
 }
 
-// Pure: compares two summaries and reports what she should react to.
+const groupsOf = summary => [...new Set(summary.buckets.map(b => b.group))].sort().join('\n');
+
+// Pure: compares two summaries and reports what she should react to. Going to a chat that draws
+// from other buckets changes the numbers too, but nothing ran low or refilled.
 export function quotaEvents(previous, current, { resetSoonMs = 20 * 60000, resetSoonBelow = 0.5 } = {}) {
   const events = [];
-  if (!previous || current.level == null || previous.level == null) return events;
+  if (!previous || current.level == null || previous.level == null || groupsOf(previous) !== groupsOf(current)) return events;
   const rank = { ok: 0, low: 1, critical: 2, empty: 3 };
   if (rank[current.mood] > rank[previous.mood]) events.push({ type: `quota_${current.mood}`, level: current.level, resetInMs: current.resetInMs });
   if (current.level - previous.level > 0.12) events.push({ type: 'quota_refilled', level: current.level, wasEmpty: previous.mood === 'empty' || previous.mood === 'critical' });

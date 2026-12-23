@@ -56,7 +56,7 @@ A chibi Gemini catgirl who lives in your [Antigravity](https://antigravity.googl
 <td width="300" align="center"><img src="docs/media/status.webp" width="230" alt="Status panel with quota, the current chat and agents"></td>
 <td>
 
-**Hover over her** to see how much quota is left and when it resets, then the chat you are in: how full its context is, how fast the model is writing, how long it takes to start, and how many steps this turn has taken. Below that, how many agents are running.
+**Hover over her** to see how much quota is left for the model of the chat you are in and when it resets, then the chat itself: how full its context is, how fast the model is writing, how long it takes to start, and how many steps this turn has taken. Below that, how many agents are running.
 
 </td>
 </tr>

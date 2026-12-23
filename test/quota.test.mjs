@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bucketsForModel, formatDuration, isResetSoon, levelForModel, moodFor, parseQuota, quotaEvents, quotaRows, summarize } from '../sidecars/pet/lib/quota.mjs';
+import { bucketsForModel, formatDuration, isResetSoon, levelForModel, modelInUse, moodFor, parseQuota, quotaEvents, quotaRows, summarize } from '../sidecars/pet/lib/quota.mjs';
 
 const NOW = Date.parse('2026-11-03T08:00:00Z');
 const inMinutes = minutes => new Date(NOW + minutes * 60000).toISOString();
@@ -36,6 +36,17 @@ test('a model is only limited by its own buckets', () => {
   assert.equal(levelForModel(buckets, 'Claude Opus 5.5 (Medium)'), 0.05);
   assert.equal(levelForModel(buckets, 'Gemini 3.8 Flash (Low)'), 0.8);
   assert.equal(levelForModel([], 'Gemini 3.8 Flash (Low)'), null);
+});
+
+test('the quota shown belongs to the chat in view, not to the last model picked elsewhere', () => {
+  const picked = { id: 'MODEL_X', label: 'Claude Opus 5.5 (Medium)' };
+  const groups = chat => [...new Set(summarize(parseQuota(response(), NOW), modelInUse(chat, picked), {}, NOW).buckets.map(b => b.group))];
+  assert.deepEqual(groups({ model: 'Gemini 4 Hydrogen (High)' }), ['Gemini Models']);
+  assert.deepEqual(groups({ model: 'GPT-OSS 120B (Medium)' }), ['Claude and GPT models']);
+  // A chat without replies has no model of its own yet: the picked one is what it will use.
+  assert.deepEqual(groups(null), ['Claude and GPT models']);
+  assert.deepEqual(groups({ model: '' }), ['Claude and GPT models']);
+  assert.equal(modelInUse(null, null), '');
 });
 
 test('status rows say whose quota they show', () => {
@@ -78,6 +89,15 @@ test('the bowl refilling is noticed', () => {
   assert.equal(event.type, 'quota_refilled');
   assert.equal(event.wasEmpty, true);
   assert.deepEqual(types(sum(0.5), sum(0.55)), [], 'small drifts are not a refill');
+});
+
+test('going to a chat on another model is neither a refill nor running low', () => {
+  // Claude and GPT sit at 5% in the fixture, Gemini at 90%.
+  const buckets = parseQuota(response(0.9, 1), NOW);
+  const gemini = summarize(buckets, 'Gemini 3.8 Flash', {}, NOW), claude = summarize(buckets, 'Claude Opus 5.5', {}, NOW);
+  assert.deepEqual(types(gemini, claude), []);
+  assert.deepEqual(types(claude, gemini), []);
+  assert.deepEqual(types(gemini, summarize(parseQuota(response(0.2, 1), NOW), 'Gemini 4 Hydrogen', {}, NOW)), ['quota_low'], 'another model on the same buckets still counts');
 });
 
 test('a reset coming up only matters when she is short on fish', () => {

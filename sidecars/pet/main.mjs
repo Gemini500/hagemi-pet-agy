@@ -18,7 +18,7 @@ import { Monitor } from './lib/monitor.mjs';
 import { elsewhereMessage, PanelServer, panelPage } from './lib/panel.mjs';
 import { hagemiPaths } from './lib/paths.mjs';
 import { buildPrompt, parseReply, scrub } from './lib/persona.mjs';
-import { formatBalanceError, formatBalanceSpeech, formatDuration, isResetSoon, levelForModel, parseQuota, quotaEvents, quotaRows, summarize } from './lib/quota.mjs';
+import { formatBalanceError, formatBalanceSpeech, formatDuration, isResetSoon, levelForModel, modelInUse, parseQuota, quotaEvents, quotaRows, summarize } from './lib/quota.mjs';
 import { RemarkLog } from './lib/remarks.mjs';
 import { readArt, rendererSource } from './lib/renderer-source.mjs';
 import { SettingsStore } from './lib/settings.mjs';
@@ -72,6 +72,7 @@ const publicSettings = (value = settings.value) => {
     ai: { ...value.ai, custom },
   };
 };
+const currentModel = () => modelInUse(chatStats, selectedModel);
 const quotaOptions = () => ({ lowAt: settings.value.quota.lowAt, criticalAt: settings.value.quota.criticalAt, resetSoonMs: settings.value.quota.resetSoonMin * MINUTE });
 
 // She lives in one of three places: floating over the whole desktop in her own window once its
@@ -208,7 +209,7 @@ function act(trigger) {
 function context(extra = {}) {
   return {
     running: facts.running, subagents: facts.subagents, category: facts.category, lastTool: facts.lastTool, recentTools: facts.recentTools, toolCount: facts.toolCount, title: facts.title,
-    userText: facts.userText, agentText: facts.agentText, recentTurns: facts.recentTurns, quotaPercent: quota.level == null ? null : Math.round(quota.level * 100), model: selectedModel?.label,
+    userText: facts.userText, agentText: facts.agentText, recentTurns: facts.recentTurns, quotaPercent: quota.level == null ? null : Math.round(quota.level * 100), model: currentModel(),
     ...extra,
   };
 }
@@ -309,9 +310,10 @@ const monitor = new Monitor({
 // Speed, first-token time and context for the chat in view. Only new model calls are fetched.
 async function refreshStats(focus) {
   try {
-    const before = JSON.stringify(chatStats);
+    const before = JSON.stringify(chatStats), model = currentModel();
     chatStats = await stats.refresh(focus);
-    if (JSON.stringify(chatStats) !== before) publishFacts();
+    if (currentModel() !== model) updateQuota();
+    else if (JSON.stringify(chatStats) !== before) publishFacts();
   } catch (error) {
     if (process.env.HAGEMI_DEBUG) log(`stats: ${error.message}`);
   }
@@ -324,16 +326,20 @@ monitor.onError = error => {
 async function pollQuota() {
   try {
     const response = await ls.call('RetrieveUserQuotaSummary');
-    const now = Date.now();
-    allBuckets = parseQuota(response, now);
-    const next = summarize(allBuckets, selectedModel?.label || 'gemini', quotaOptions(), now);
-    for (const event of quotaEvents(quota, next, quotaOptions())) {
-      if (event.type === 'quota_ok') continue;
-      moment(event.type, { vars: { left: event.type === 'reset_soon' ? formatDuration(event.resetInMs, language()) : `${Math.round(event.level * 100)}%` } });
-    }
-    quota = next;
-    publishFacts();
+    allBuckets = parseQuota(response);
+    updateQuota();
   } catch (error) { log(`quota: ${error.message}`); }
+}
+
+// Picks the buckets of the model in use out of the last reading, so going to another chat shows at once.
+function updateQuota() {
+  const next = summarize(allBuckets, currentModel() || 'gemini', quotaOptions());
+  for (const event of quotaEvents(quota, next, quotaOptions())) {
+    if (event.type === 'quota_ok') continue;
+    moment(event.type, { vars: { left: event.type === 'reset_soon' ? formatDuration(event.resetInMs, language()) : `${Math.round(event.level * 100)}%` } });
+  }
+  quota = next;
+  publishFacts();
 }
 
 // Which model the user has picked: she has opinions about the competition.
@@ -346,11 +352,12 @@ async function pollModel() {
     const label = models.labelOf(id);
     if (!label) return;
     const next = { id, label, family: modelFamily(label) };
-    const previous = selectedModel;
+    const previous = selectedModel, model = currentModel();
     selectedModel = next;
+    if (currentModel() !== model) updateQuota();
     if (previous && previous.id !== next.id) {
-      if (next.family === 'claude' || next.family === 'gpt') moment(`model_rival_${next.family}`);
-      else if (next.family === 'gemini' && previous.family !== 'gemini') moment('model_back');
+      if (next.family === 'claude' || next.family === 'gpt') moment(`model_rival_${next.family}`, { model: label });
+      else if (next.family === 'gemini' && previous.family !== 'gemini') moment('model_back', { model: label });
     }
   } catch { /* The state file format is the app's own; she just goes without opinions. */ }
 }
@@ -501,7 +508,7 @@ function chatFacts(lang) {
   lines.push(`${zh ? '现在' : 'Time'}: ${new Date().toLocaleString(zh ? 'zh-CN' : 'en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`);
   lines.push(`${zh ? '运行中的代理' : 'Agents running'}: ${facts.running}${facts.subagents ? ` (+${facts.subagents} ${zh ? '个分身' : 'subagents'})` : ''}`);
   if (quota.level != null) lines.push(`${zh ? '额度（小鱼干）剩余' : 'Quota (dried fish) left'}: ${Math.round(quota.level * 100)}%`);
-  if (selectedModel) lines.push(`${zh ? '用户给代理选的模型' : "The user's agent model"}: ${selectedModel.label}`);
+  if (currentModel()) lines.push(`${zh ? '用户给代理选的模型' : "The user's agent model"}: ${currentModel()}`);
   if (settings.value.ai.contextLevel !== 'minimal' && facts.title) lines.push(`${zh ? '当前对话标题' : 'Current chat title'}: ${scrub(facts.title, 70)}`);
   if (settings.value.ai.contextLevel === 'snippets' && facts.recentTurns?.length) {
     lines.push(...selectRecentTurns(facts.recentTurns, { language: lang, maxTokens: 350, maxTurns: 4 }));

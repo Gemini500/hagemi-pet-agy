@@ -36,7 +36,7 @@ Antigravity 文档提供了 Hook 和 Sidecar，但没有让插件在应用上层
 
 ### 状态面板里的数字
 
-鼠标停在她身上时，先显示额度，再显示当前对话：正在运行的那个，否则是你最后打开或改动的那个。这些数字来自 `GetCascadeTrajectoryGeneratorMetadata`，每次模型调用一条。每条都会重复完整的系统提示词，所以 `lib/stats.mjs` 从不从头读：先在步数之后试探，找到记录末尾（空回复只需约 1 毫秒），之后只用 `generatorMetadataOffset` 取新条目，而且只在步数变化后才取。它只保留最近 12 次调用的几个数字。
+鼠标停在她身上时，先显示额度，再显示当前对话：正在运行的那个，否则是你最后打开或改动的那个。额度取自这个对话自己的模型；`antigravity_state.pbtxt` 里的 `last_selected_agent_model` 全应用只有一个值，只在对话还没有回复时代替。这些数字来自 `GetCascadeTrajectoryGeneratorMetadata`，每次模型调用一条。每条都会重复完整的系统提示词，所以 `lib/stats.mjs` 从不从头读：先在步数之后试探，找到记录末尾（空回复只需约 1 毫秒），之后只用 `generatorMetadataOffset` 取新条目，而且只在步数变化后才取。它只保留最近 12 次调用的几个数字。
 
 - **上下文：** 最近一次调用的 `estimatedTokensUsed` 除以 `maxContextTokens`。进度条在 75% 时从紫色变橙色，90% 时变红色。
 - **Token/秒：** 最近 8 次流式输出至少 1 秒的调用中，全部输出 Token 除以流式输出时间。思考内容也在这段时间里输出，所以也算在内。只有工具调用的回复会一次性到达，会被算成每秒几千 Token，所以不计入。
