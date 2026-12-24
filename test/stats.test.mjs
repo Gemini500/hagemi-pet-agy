@@ -24,7 +24,7 @@ const entry = ({
 
 test('a model call is read down to a few numbers', () => {
   assert.deepEqual(parseCall(entry({ output: 1369, ttft: '7.472507200s', stream: '5.412256400s', used: 239050 })), {
-    model: 'Gemini 4 Hydrogen (High)', output: 1369, ttft: 7.4725072, stream: 5.4122564,
+    model: 'Gemini 4 Hydrogen (High)', input: 3000, output: 1369, cacheRead: 190000, ttft: 7.4725072, stream: 5.4122564,
     contextUsed: 239050, contextMax: 512000, checkpointIndex: null, lastStep: 1, fixedTokens: null,
   });
   const withBreakdown = parseCall(entry({
@@ -242,4 +242,32 @@ test('SessionStats trusts the monitor when it saw no pending compaction', async 
   assert.equal(summary.contextUsed, 50000);
   assert.equal(summary.contextEstimated, false);
   assert.ok(!calls.includes('GetCascadeTrajectorySteps'));
+});
+
+test('summarizeCalls computes prompt cache metrics and sessionRows respects hud toggles', () => {
+  const calls = [parseCall(entry({ output: 400, stream: '2s', used: 100000, max: 512000 }))];
+  const summary = summarizeCalls(calls);
+  assert.equal(summary.cacheRead, 190000);
+  assert.equal(Math.round(summary.cacheHitRate * 100), 98);
+
+  const focus = { turnSteps: 4, running: false, workspace: 'demo-repo', createdAt: 1000, runTimeMs: 120000 };
+  const allOn = sessionRows(summary, focus, UI.en, 'en', {
+    workspace: true, context: true, cacheHit: true, promptCache: true, speed: true, timer: true,
+  });
+  assert.ok(allOn.some(r => r.label === UI.en.hud_workspace && r.value === 'demo-repo'));
+  assert.deepEqual(allOn.map(row => row.kind || 'row'), ['head', 'row', 'row', 'tiles'], 'figures are tiles, not lines of their own');
+  assert.deepEqual(allOn.at(-1).tiles.slice(1).map(tile => [tile.label, tile.value]), [
+    [UI.en.hud_ttft, '2.5s'], [UI.en.hud_steps, '4'], [UI.en.hud_tile_cache_hit, '98%'], [UI.en.hud_tile_cached, '190k'], [UI.en.hud_tile_timer, '2m'],
+  ]);
+
+  const idleNoRuntime = sessionRows(summary, { ...focus, runTimeMs: 0 }, UI.en, 'en', {
+    workspace: true, context: true, cacheHit: true, promptCache: true, speed: true, timer: true,
+  });
+  assert.ok(!idleNoRuntime.at(-1).tiles.some(tile => tile.label === UI.en.hud_tile_timer), 'hides the timer when no agent runtime has been recorded');
+
+  const minimal = sessionRows(summary, focus, UI.en, 'en', {
+    workspace: false, context: false, cacheHit: false, promptCache: false, speed: false, timer: false,
+  });
+  assert.equal(minimal.length, 2);
+  assert.equal(minimal[1].tiles.length, 2);
 });

@@ -11,9 +11,12 @@ export const DEFAULTS = Object.freeze({
   animation: 'balanced',
   followCursor: true,
   outfit: 'auto',
+  // Her bubble, menus, settings and chat: 'auto' follows the app's theme, or the system's.
+  theme: 'auto',
   autoCheckUpdates: true,
   autoInstallUpdates: true,
   quotaHoverDelayMs: 650,
+  eyeCareMin: 0,
   hidden: false,
   hiddenUntil: 0,
   muted: false,
@@ -25,6 +28,14 @@ export const DEFAULTS = Object.freeze({
   desktopPosition: null,
   desktopDisplay: null,
   quota: Object.freeze({ lowAt: 0.25, criticalAt: 0.1, resetSoonMin: 20 }),
+  hud: Object.freeze({
+    workspace: true,
+    context: true,
+    cacheHit: true,
+    promptCache: true,
+    speed: true,
+    timer: false,
+  }),
   balance: Object.freeze({
     enabled: false,
     provider: 'auto',
@@ -146,7 +157,7 @@ function changedFrom(defaults, value) {
 }
 
 export function sanitize(input = {}, base = DEFAULTS) {
-  const quota = input.quota || {}, balance = input.balance || {}, ai = input.ai || {};
+  const quota = input.quota || {}, hud = input.hud || {}, balance = input.balance || {}, ai = input.ai || {};
   const customInput = ai.custom && typeof ai.custom === 'object' ? ai.custom : {};
   const custom = {};
   for (const name of CUSTOM_PROVIDERS) {
@@ -166,9 +177,11 @@ export function sanitize(input = {}, base = DEFAULTS) {
     animation: oneOf(input.animation, ['smooth', 'balanced', 'saver'], base.animation),
     followCursor: bool(input.followCursor, base.followCursor),
     outfit: oneOf(input.outfit, ['auto', 'default', 'winter'], base.outfit),
+    theme: oneOf(input.theme, ['auto', 'light', 'dark'], base.theme),
     autoCheckUpdates: bool(input.autoCheckUpdates, base.autoCheckUpdates),
     autoInstallUpdates: bool(input.autoInstallUpdates, base.autoInstallUpdates),
     quotaHoverDelayMs: Math.round(number(input.quotaHoverDelayMs, 0, 10000, base.quotaHoverDelayMs)),
+    eyeCareMin: oneOf(Number(input.eyeCareMin), [0, 15, 30], base.eyeCareMin),
     hidden: bool(input.hidden, base.hidden),
     hiddenUntil: number(input.hiddenUntil, 0, 8.64e15, base.hiddenUntil),
     muted: bool(input.muted, base.muted),
@@ -182,6 +195,14 @@ export function sanitize(input = {}, base = DEFAULTS) {
       lowAt: number(quota.lowAt, 0.01, 0.9, base.quota.lowAt),
       criticalAt: number(quota.criticalAt, 0.005, 0.5, base.quota.criticalAt),
       resetSoonMin: number(quota.resetSoonMin, 1, 180, base.quota.resetSoonMin),
+    },
+    hud: {
+      workspace: bool(hud.workspace, base.hud.workspace),
+      context: bool(hud.context, base.hud.context),
+      cacheHit: bool(hud.cacheHit, base.hud.cacheHit),
+      promptCache: bool(hud.promptCache, base.hud.promptCache),
+      speed: bool(hud.speed, base.hud.speed),
+      timer: bool(hud.timer, base.hud.timer),
     },
     balance: {
       enabled: bool(balance.enabled, base.balance.enabled),
@@ -235,6 +256,7 @@ export class SettingsStore {
       ...this.value,
       ...change,
       quota: { ...this.value.quota, ...change.quota },
+      hud: { ...this.value.hud, ...change.hud },
       balance: { ...this.value.balance, ...change.balance },
       ai: { ...this.value.ai, ...change.ai, custom },
     };

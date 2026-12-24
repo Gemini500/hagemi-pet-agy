@@ -245,3 +245,32 @@ test('the outfit defaults to automatic and only takes known choices', () => {
   for (const outfit of ['auto', 'default', 'winter']) assert.equal(sanitize({ outfit }).outfit, outfit);
   for (const outfit of ['summer', true, 1, null]) assert.equal(sanitize({ outfit }).outfit, 'auto');
 });
+
+test('the theme follows the app unless light or dark is chosen, and the choice lasts', () => {
+  assert.equal(DEFAULTS.theme, 'auto');
+  for (const theme of ['auto', 'light', 'dark']) assert.equal(sanitize({ theme }).theme, theme);
+  for (const theme of ['black', true, 1, null]) assert.equal(sanitize({ theme }).theme, 'auto');
+  const file = join(mkdtempSync(join(tmpdir(), 'hagemi-')), 'settings.json');
+  new SettingsStore(file).patch({ theme: 'dark' });
+  assert.equal(new SettingsStore(file).value.theme, 'dark');
+});
+
+test('eye-care reminder defaults to off and only accepts 0, 15, or 30 minutes', () => {
+  assert.equal(DEFAULTS.eyeCareMin, 0);
+  for (const eyeCareMin of [0, 15, 30]) assert.equal(sanitize({ eyeCareMin }).eyeCareMin, eyeCareMin);
+  for (const eyeCareMin of [5, 60, -1, 'bad', null]) assert.equal(sanitize({ eyeCareMin }).eyeCareMin, 0);
+  const file = join(mkdtempSync(join(tmpdir(), 'hagemi-')), 'settings.json');
+  new SettingsStore(file).patch({ eyeCareMin: 15 });
+  assert.equal(new SettingsStore(file).value.eyeCareMin, 15);
+});
+
+test('hud display toggles sanitize, merge partially, and persist across restarts', () => {
+  assert.deepEqual(DEFAULTS.hud, { workspace: true, context: true, cacheHit: true, promptCache: true, speed: true, timer: false });
+  const file = join(mkdtempSync(join(tmpdir(), 'hagemi-')), 'settings.json');
+  const store = new SettingsStore(file);
+  store.patch({ hud: { timer: true, workspace: false } });
+  const reloaded = new SettingsStore(file);
+  assert.deepEqual(reloaded.value.hud, { workspace: false, context: true, cacheHit: true, promptCache: true, speed: true, timer: true });
+  assert.equal(sanitize({ hud: { timer: 'yes', cacheHit: 123 } }).hud.timer, false);
+  assert.equal(sanitize({ hud: { timer: 'yes', cacheHit: 123 } }).hud.cacheHit, true);
+});

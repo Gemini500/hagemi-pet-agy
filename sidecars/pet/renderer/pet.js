@@ -70,7 +70,7 @@ HAGEMI.boot = async function boot(send, options = {}) {
   const fx = HAGEMI.createFx(backCanvas, frontCanvas);
   const animator = HAGEMI.createAnimator(fx);
 
-  let settings = { language: 'en', size: 'm', customSizePx: 0, bubbleScale: 100, hidden: false, muted: false, animation: 'balanced', followCursor: true, outfit: 'auto', quotaHoverDelayMs: 650, position: null };
+  let settings = { language: 'en', size: 'm', customSizePx: 0, bubbleScale: 100, hidden: false, muted: false, animation: 'balanced', followCursor: true, outfit: 'auto', theme: 'auto', quotaHoverDelayMs: 650, position: null };
   let ui = {};
   let updateState = { phase: 'idle' }, updateCard = null;
   let desktopState = { supported: false }, deskCard = null;
@@ -89,6 +89,44 @@ HAGEMI.boot = async function boot(send, options = {}) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   animator.setReducedMotion(reducedMotion.matches);
   listen(reducedMotion, 'change', () => animator.setReducedMotion(reducedMotion.matches));
+
+  // ---- Theme: her bubble, menus, settings and chat go dark with the app, or as chosen ------
+  // The side pane has the host's colours as --background. Over the app window or on the stage,
+  // the page behind her says it. Her desktop window is transparent, so it follows the system.
+  const darkScheme = matchMedia('(prefers-color-scheme: dark)');
+  const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  // How light a CSS colour is, 0 to 1, or null when it is not a colour or is mostly see-through.
+  function lightness(color) {
+    if (!swatch || !color) return null;
+    swatch.fillStyle = '#010203';
+    swatch.fillStyle = color;
+    if (swatch.fillStyle === '#010203') return null;
+    swatch.clearRect(0, 0, 1, 1);
+    swatch.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = swatch.getImageData(0, 0, 1, 1).data;
+    return a < 128 ? null : (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  }
+  function pageIsDark() {
+    const page = getComputedStyle(document.documentElement);
+    for (const color of [page.getPropertyValue('--background').trim(), document.body && getComputedStyle(document.body).backgroundColor, page.backgroundColor]) {
+      const level = lightness(color);
+      if (level != null) return level < 0.5;
+    }
+    return darkScheme.matches;
+  }
+  function applyTheme() {
+    const dark = settings.theme === 'dark' || (settings.theme !== 'light' && pageIsDark());
+    const next = dark ? 'dark' : 'light';
+    if (host.dataset.theme !== next) host.dataset.theme = next;
+  }
+  // The host and the app change theme by restyling the page root, the stage by an attribute on it.
+  let themeTimer = 0;
+  const queueTheme = () => { if (!themeTimer) themeTimer = setTimeout(() => { themeTimer = 0; applyTheme(); }, 150); };
+  const themeWatch = new MutationObserver(queueTheme);
+  for (const element of [document.documentElement, document.body]) if (element) themeWatch.observe(element, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] });
+  listen(darkScheme, 'change', queueTheme);
+  listen(document, 'visibilitychange', queueTheme);
+  applyTheme();
 
   // ---- Art: requested over the sidecar bridge, one pose at a time --------------------------
   const blobs = new Map(), pendingArt = new Map(), poses = new Map(), building = new Map();
@@ -193,6 +231,7 @@ HAGEMI.boot = async function boot(send, options = {}) {
   function wear(next) {
     if (!next || next === outfit) return;
     outfit = next;
+    animator.setMood({ outfit });
     const target = wantedPose || 'idle';
     wantedPose = null;
     usePose(target);
@@ -878,8 +917,18 @@ HAGEMI.boot = async function boot(send, options = {}) {
     field(ui.chattiness || 'Chattiness', select(s.chattiness, [['quiet', ui.chattiness_quiet], ['normal', ui.chattiness_normal], ['chatty', ui.chattiness_chatty]], value => patch({ chattiness: value })));
     field(ui.followCursor || 'Watch the cursor', check(s.followCursor, value => patch({ followCursor: value })));
     field(ui.outfit || 'Outfit', select(s.outfit || 'auto', [['auto', ui.outfit_auto], ['default', ui.outfit_default], ['winter', ui.outfit_winter]], value => patch({ outfit: value })));
+    field(ui.theme || 'Theme', select(s.theme || 'auto', [['auto', ui.theme_auto || 'Auto'], ['light', ui.theme_light || 'Light'], ['dark', ui.theme_dark || 'Dark']], value => patch({ theme: value })));
     field(ui.quotaHoverDelayMs || 'Quota hover delay (ms, 0 = instant)', number(s.quotaHoverDelayMs, 0, 10000, value => patch({ quotaHoverDelayMs: value })));
+    field(ui.eyeCareMin || 'Eye-care reminder', select(String(s.eyeCareMin ?? 0), [['0', ui.eyeCare_0 || 'Off'], ['15', ui.eyeCare_15 || 'Every 15 min'], ['30', ui.eyeCare_30 || 'Every 30 min']], value => patch({ eyeCareMin: Number(value) })));
     field(ui.mute || 'Mute comments', check(s.muted, value => patch({ muted: value })));
+    const hudCfg = s.hud || {};
+    section(ui.hud_section || 'Show in status card');
+    field(ui.hud_workspace || 'Workspace', check(hudCfg.workspace ?? true, value => patch({ hud: { workspace: value } })));
+    field(ui.hud_toggle_context || 'Context usage', check(hudCfg.context ?? true, value => patch({ hud: { context: value } })));
+    field(ui.hud_cache_hit || 'Cache hit rate', check(hudCfg.cacheHit ?? true, value => patch({ hud: { cacheHit: value } })));
+    field(ui.hud_prompt_cache || 'Prompt cache', check(hudCfg.promptCache ?? true, value => patch({ hud: { promptCache: value } })));
+    field(ui.hud_toggle_speed || 'Tokens per second', check(hudCfg.speed ?? true, value => patch({ hud: { speed: value } })));
+    field(ui.hud_timer || 'Chat timer', check(hudCfg.timer ?? false, value => patch({ hud: { timer: value } })));
 
     // AI
     into = tabButtons.ai.pane;
@@ -1525,6 +1574,7 @@ HAGEMI.boot = async function boot(send, options = {}) {
     applyVisibility();
     applySize();
     applyBubbleScale();
+    applyTheme();
     send({ type: 'settings', patch: change });
   }
   // Her own hide ends on time, not at the next message: those can be far apart while agents work.
@@ -1541,13 +1591,14 @@ HAGEMI.boot = async function boot(send, options = {}) {
   }
 
   // ---- Touch: pokes, pats, shakes, a short temper -----------------------------------------
-  let annoyance = 0, rub = 0, lastRub = { x: 0, y: 0, at: 0 }, pettedUntil = 0, sulking = false;
+  let annoyance = 0, rub = 0, lastRub = { x: 0, y: 0, at: 0 }, pettedUntil = 0, petStreak = 0, lastPetAt = 0, sulking = false;
   const inHead = py => py < y - spriteH * 0.06;
-  function petted() {
+  function petted({ streak = true } = {}) {
     const now = performance.now();
     if (sulking) {
       sulking = false;
       annoyance = 0;
+      petStreak = 0;
       animator.clearOverride('sulk');
       animator.override('coaxed', 1700, () => animator.override('forgiven', 2200));
       send({ type: 'touch', kind: 'coax' });
@@ -1555,8 +1606,21 @@ HAGEMI.boot = async function boot(send, options = {}) {
     }
     if (now > pettedUntil) send({ type: 'touch', kind: 'pet' });
     pettedUntil = now + 2400;
-    animator.override('petted', 2400);
-    if (Math.random() < 0.5) fx.burst('hearts', STAGE.cx, 400, 3);
+    if (streak) {
+      petStreak = now - lastPetAt < 4500 ? petStreak + 1 : 1;
+      lastPetAt = now;
+      if (petStreak >= 3) {
+        petStreak = 0;
+        animator.override('coaxed', 2600);
+        fx.burst('hearts', STAGE.cx, 400, 4);
+        annoyance = Math.max(0, annoyance - 1.5);
+        return;
+      }
+    }
+    if (animator.state !== 'coaxed') {
+      animator.override('petted', 2400);
+      if (Math.random() < 0.5) fx.burst('hearts', STAGE.cx, 400, 3);
+    }
     annoyance = Math.max(0, annoyance - 1.5);
   }
   function poked(head) {
@@ -1673,7 +1737,7 @@ HAGEMI.boot = async function boot(send, options = {}) {
     if (now - lastRub.at > 420) { rub = 0; lastRub = { x: event.clientX, y: event.clientY, at: now }; }
     rub += Math.hypot(event.clientX - lastRub.x, event.clientY - lastRub.y);
     lastRub = { x: event.clientX, y: event.clientY, at: now };
-    if (rub > 260) { rub = 120; petted(); }
+    if (rub > 260) { rub = 120; petted({ streak: false }); }
   });
 
   let pointerX = -1e4, pointerY = -1e4;
@@ -1853,6 +1917,8 @@ HAGEMI.boot = async function boot(send, options = {}) {
     clearTimeout(sizeWheelTimer);
     clearTimeout(captureTimer);
     clearTimeout(unhideTimer);
+    clearTimeout(themeTimer);
+    themeWatch.disconnect();
     abort.abort();
     rig.destroy();
     fx.clear();
@@ -1868,6 +1934,7 @@ HAGEMI.boot = async function boot(send, options = {}) {
         ui = message.ui || ui;
         applySize();
         applyBubbleScale();
+        applyTheme();
         wear(message.outfit);
         placeInitial();
         applyVisibility();
@@ -1883,6 +1950,7 @@ HAGEMI.boot = async function boot(send, options = {}) {
         if (chatOpen()) renderChat();
         applySize();
         applyBubbleScale();
+        applyTheme();
         applyVisibility();
         trayLabels();
         break;

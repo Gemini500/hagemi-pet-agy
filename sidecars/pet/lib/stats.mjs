@@ -56,7 +56,9 @@ export function parseCall(entry) {
   const checkpointIndex = rawCk != null && rawCk !== '' && Number.isFinite(Number(rawCk)) ? Number(rawCk) : null;
   return {
     model: typeof chat.modelDisplayName === 'string' ? chat.modelDisplayName : '',
+    input: count(usage.inputTokens),
     output: count(usage.outputTokens),
+    cacheRead: count(usage.cacheReadTokens),
     ttft: seconds(chat.timeToFirstToken),
     stream: seconds(chat.streamingDuration),
     contextUsed: count(window.estimatedTokensUsed) || null,
@@ -92,11 +94,17 @@ export function summarizeCalls(calls, { recent = RECENT, compaction = null } = {
     contextUsed = estimated > 0 ? estimated : null;
     contextEstimated = estimated > 0;
   }
+  const cached = calls.findLast(call => (call.input || 0) + (call.cacheRead || 0) > 0);
+  const cacheInput = cached?.input || 0;
+  const cacheRead = cached?.cacheRead || 0;
+  const cacheTotal = cacheInput + cacheRead;
   return {
     model: calls.findLast(call => call.model)?.model || '',
     contextUsed,
     contextMax: sized?.contextMax ?? null,
     contextEstimated,
+    cacheRead: cacheTotal > 0 ? cacheRead : null,
+    cacheHitRate: cacheTotal > 0 ? cacheRead / cacheTotal : null,
     speed: streamed ? timed.reduce((sum, call) => sum + call.output, 0) / streamed : null,
     ttft: starts.length ? (starts.length % 2 ? starts[middle] : (starts[middle - 1] + starts[middle]) / 2) : null,
   };
@@ -190,25 +198,34 @@ export function compactTokens(value) {
 // Context filling up is the worry, so its meter warms as it fills rather than as it empties.
 export const contextTone = used => (used >= 0.9 ? 'bad' : used >= 0.75 ? 'warn' : 'info');
 
-// Status rows for the conversation in view: a heading naming the model, how full its context is,
-// and three small figures side by side so the panel grows by two lines, not five.
-export function sessionRows(summary, focus, strings, language = 'en') {
+// Status rows for the conversation in view: a heading naming the model, its workspace, how full its
+// context is, and every figure as a small tile, so six of them take two lines rather than six.
+export function sessionRows(summary, focus, strings, language = 'en', hud = null) {
   if (!summary) return [];
+  const show = hud || { workspace: false, context: true, cacheHit: false, promptCache: false, speed: true, timer: false };
   const rows = [{ kind: 'head', label: summary.model || strings.hud_chat }];
-  if (summary.contextUsed && summary.contextMax) {
+  if (show.workspace && focus?.workspace) {
+    rows.push({ label: strings.hud_workspace, value: focus.workspace });
+  }
+  if (show.context !== false && summary.contextUsed && summary.contextMax) {
     const used = Math.min(1, summary.contextUsed / summary.contextMax);
     const prefix = summary.contextEstimated ? '~' : '';
     rows.push({ label: strings.hud_context, level: used, tone: contextTone(used), value: `${prefix}${compactTokens(summary.contextUsed)} / ${compactTokens(summary.contextMax)}` });
   }
-  const zh = language === 'zhs';
-  rows.push({
-    kind: 'tiles',
-    tiles: [
-      { value: summary.speed == null ? '—' : String(Math.round(summary.speed)), label: strings.hud_speed },
-      { value: summary.ttft == null ? '—' : `${summary.ttft < 10 ? summary.ttft.toFixed(1) : Math.round(summary.ttft)}${zh ? ' 秒' : 's'}`, label: strings.hud_ttft },
-      { value: focus?.turnSteps == null ? '—' : String(focus.turnSteps), label: strings.hud_steps },
-    ],
-  });
+  const second = language === 'zhs' ? ' 秒' : 's';
+  const tiles = [];
+  if (show.speed !== false) tiles.push({ value: summary.speed == null ? '—' : String(Math.round(summary.speed)), label: strings.hud_speed });
+  tiles.push(
+    { value: summary.ttft == null ? '—' : `${summary.ttft < 10 ? summary.ttft.toFixed(1) : Math.round(summary.ttft)}${second}`, label: strings.hud_ttft },
+    { value: focus?.turnSteps == null ? '—' : String(focus.turnSteps), label: strings.hud_steps },
+  );
+  if (show.cacheHit && summary.cacheHitRate != null) tiles.push({ value: `${Math.round(summary.cacheHitRate * 100)}%`, label: strings.hud_tile_cache_hit });
+  if (show.promptCache && summary.cacheRead != null) tiles.push({ value: compactTokens(summary.cacheRead), label: strings.hud_tile_cached });
+  if (show.timer && focus?.runTimeMs > 0) {
+    const elapsed = focus.runTimeMs;
+    tiles.push({ value: elapsed < 60000 ? `${Math.max(1, Math.round(elapsed / 1000))}${second}` : formatDuration(elapsed, language), label: strings.hud_tile_timer });
+  }
+  rows.push({ kind: 'tiles', tiles });
   return rows;
 }
 

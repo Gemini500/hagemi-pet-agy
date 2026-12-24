@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.10
+
+- Fixed: on Windows, floating on the desktop used up more and more memory, and could reach tens of gigabytes after several days.
+- An optional eye-care reminder: every 15 or 30 minutes she asks you to look at something far away. It is off by default; turn it on under **Settings → Pet → Eye-care reminder**. While she floats on the desktop, five minutes away from the computer counts as a break.
+- Her status card also shows the workspace, cache hit rate and cached tokens of the chat you are in, with the figures laid out in a grid. It can show how long the agent has been running too. Choose what appears under **Settings → Pet → Show in status card**.
+- Contributed by lishi-J in [#21](https://github.com/KCFindstr/hagemi-pet-agy/pull/21): the eye-care reminder.
+- Contributed by lishi-J in [#22](https://github.com/KCFindstr/hagemi-pet-agy/pull/22): the new status card figures.
+
+## 0.2.9
+
+- A dark theme for her speech bubbles, menus, settings and chat, so she is no longer glaring on OLED and HDR screens. Choose **Auto**, **Light** or **Dark** under **Settings → Pet → Theme**. **Auto**, the default, follows Antigravity's theme in the side pane and your system's dark mode on the desktop.
+- Her comments and chat can use your own AI provider: pick an OpenAI-compatible, Anthropic or Gemini endpoint under **Settings → AI → AI source**, with its address, key and model. The key stays in her settings file and is never sent to her pages. **Antigravity (built-in)** stays the default.
+- Her winter outfit has newly drawn poses for peeking out from a window edge, and more of its poses show up on their own while she idles: a hot drink, dessert, a camera, a nap on her backpack, a cheer, and a shy look after a lot of petting.
+- Fixed: she rarely got past her first idle pose, because every idle scene and reaction started the rotation over.
+- Fixed [#20](https://github.com/KCFindstr/hagemi-pet-agy/issues/20): her settings and chat were very bright on OLED screens.
+- Contributed by nthtre in [#16](https://github.com/KCFindstr/hagemi-pet-agy/pull/16): custom AI providers.
+- Contributed by Baizhi-Angelica and Gemini500 in [#18](https://github.com/KCFindstr/hagemi-pet-agy/pull/18): the winter edge poses and idle scenes.
+
 ## 0.2.8
 
 - Fixed: on Antigravity 2.41.1, she stayed in the side pane instead of floating over the app window when Antigravity was started with `--remote-debugging-port`. Her desktop window was not affected.

@@ -34,7 +34,7 @@ export const REACTIONS = {
   waiting: { salience: 0.62, cooldownMin: 2, urgent: true, ai: true, adaptive: true, react: { gesture: 'hop' } },
   subagent_start: { salience: 0.42, cooldownMin: 5, ai: true, adaptive: true, react: { state: 'delegating', ms: 2400, gesture: 'hop', burst: 'sparkles' } },
   subagent_many: { salience: 0.62, cooldownMin: 8, ai: true, react: { state: 'proud', ms: 2600, gesture: 'bounce', burst: 'sparkles' } },
-  subagent_done: { salience: 0.25, cooldownMin: 8, react: { gesture: 'nod' } },
+  subagent_done: { salience: 0.25, cooldownMin: 8, react: { state: 'proud', ms: 2200, gesture: 'nod' } },
   busy: { salience: 0.34, cooldownMin: 15, ai: true, react: { gesture: 'earFlick' } },
   swamped: { salience: 0.6, cooldownMin: 12, ai: true, react: { gesture: 'shiver', burst: 'sweat' } },
   context_big: { salience: 0.5, cooldownMin: 45, ai: true, react: { state: 'oops', ms: 2000, gesture: 'flop' } },
@@ -51,9 +51,10 @@ export const REACTIONS = {
   quota_refilled: { salience: 0.72, cooldownMin: 30, urgent: true, ai: true, react: { state: 'gift', ms: 4200, gesture: 'bounce', burst: ['fish', 'confetti'] } },
   late_night: { salience: 0.5, cooldownMin: 240, ai: true, react: { state: 'yawn', ms: 2600 } },
   long_session: { salience: 0.46, cooldownMin: 120, ai: true, react: { state: 'stretch', ms: 2800 } },
-  friday: { salience: 0.46, cooldownMin: 1440, ai: true, react: { gesture: 'hop' } },
+  eye_care: { salience: 0.72, cooldownMin: 1, urgent: true, ai: true, react: { state: 'stretch', ms: 3200, gesture: 'lookAround', burst: 'sparkles' } },
+  friday: { salience: 0.46, cooldownMin: 1440, ai: true, react: { state: 'happy', ms: 3200, gesture: 'hop', burst: 'sparkles' } },
   wake: { salience: 0.2, cooldownMin: 20, react: { state: 'yawn', ms: 2400 } },
-  idle_ponder: { salience: 0.36, cooldownMin: 16, ai: true, react: { gesture: 'lookAround' } },
+  idle_ponder: { salience: 0.36, cooldownMin: 16, ai: true, react: { state: 'hum', ms: 5600, gesture: 'lookAround' } },
   greet: { salience: 1, cooldownMin: 0, urgent: true, react: { gesture: 'hop', burst: 'sparkles' } },
   poke: { salience: 0.9, cooldownMin: 0.05, urgent: true },
   annoyed: { salience: 0.9, cooldownMin: 0.1, urgent: true },
@@ -140,6 +141,14 @@ export function progressCadence(chattiness = 'normal', ai = {}) {
   const minGapSec = Math.min(20, sec);
   const tools = Math.max(1, Math.round(talkMode.progressTools * (sec / talkMode.progressSec)));
   return { sec, minGapSec, tools };
+}
+
+// Whether an eye-care reminder is due, and when the current stretch of screen time began. Time away
+// rests your eyes too, so the count starts over when you come back instead of nagging an empty room.
+const EYE_BREAK_MS = 5 * MINUTE;
+export function eyeCare({ now, since, everyMin, idleMs = 0, asleep = false }) {
+  if (!everyMin || asleep || idleMs >= EYE_BREAK_MS) return { due: false, since: now };
+  return now - since >= everyMin * MINUTE ? { due: true, since: now } : { due: false, since };
 }
 
 // Time-based nudges: returns triggers that have newly become true.
